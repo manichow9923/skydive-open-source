@@ -243,7 +243,9 @@ Opensky doesn’t have an AI of its own. You choose one, and you can change it w
 
 **Two ways to talk to an AI.** Normally, your AI gets text and a picture of your screen only when you ask for something. In a **live conversation** it hears you directly and follows along until you stop. That feels quicker and costs more, and your voice goes to that company.
 
-**Follow-up questions.** With an API key, ChatGPT or your own server, Opensky remembers the conversation while the connection is open. With a key or your own server, that’s the last four questions and answers. A request you interrupt counts too, so “No, make it green” still makes sense. If you ask in English about something it just said, it can answer from memory without another picture of your screen.
+**Follow-up questions.** With an API key, ChatGPT or your own server, Opensky remembers the conversation while the connection is open. With a key or your own server, that’s the last four questions and answers. On local vision connections, an interrupted request is kept as text with an interruption marker, without the screenshot or any approval. A request you interrupt counts too, so “No, make it green” still makes sense. If you ask in English about something it just said, it can answer from memory without another picture of your screen.
+
+For a message, the AI is asked to keep the app, recipient and wording you gave for that task and ask about missing or ambiguous details together. The on-device model uses the same recent text when deciding whether a short reply continues a task. It gets no pictures for that decision. A contact name by itself never approves sending. The [usual reviews](#asking-first) still apply.
 
 **From before 0.9.** If someone connected Ollama, MonstarX Studio or MiniCPM Live in 0.8, it keeps working. New connections to Ollama and Studio go through **Connect your own server**. MiniCPM Live can’t be chosen any more.
 
@@ -488,7 +490,7 @@ Opensky understands many short requests by itself. They run at once, don’t nee
 | **CMD-3** | Built-in commands that you say or type run without a question, because you asked for exactly that. |
 | **CMD-4** | What comes after `type` is typed as it is, even if it looks like a command. |
 | **CMD-5** | “A little more” only works within 15 seconds of scrolling, and it scrolls the same way. |
-| **CMD-6** | `open` only starts apps on a fixed list. Opensky never searches for a program by a name it was given. For an unlisted app, the AI can use a clearly identified icon on the screen or explain the limit. On Windows, `open chrome` checks Chrome’s standard system folders first, then the current user’s installation. A local launch says **Done** only if Opensky can identify the requested app in front. Otherwise it asks **Did that work?** without taking a picture or trying again. |
+| **CMD-6** | Models and saved workflows can only use `open` with the fixed list. On Windows a direct bar command or final local voice transcript can also name a single Start Menu shortcut. Opensky checks the exact name and target locally and refuses duplicates, redirected paths and shortcuts with extra arguments. For an unlisted app, the AI can use a clearly identified icon on the screen or explain the limit. On Windows, `open chrome` and `open brave` check standard system folders first, then the current user’s installation. A hidden taskbar makes no difference. With Automatic or Hindi selected, “Brave kholo” works too. `open color settings` opens the Windows Colors page. For a Windows mode change the AI is guided to check that page, use Settings search if needed and verify the selection. A local launch says **Done** only if Opensky can identify the requested app in front. Otherwise it asks **Did that work?** without taking a picture or trying again. |
 | **CMD-7** | “Press Command A” and “Press Command+A” mean the same local shortcut. A shortcut must end with exactly one key, which can have a name like “Page Down”. |
 | **CMD-8** | Sentence endings such as 。, ！ and ？ work on complete commands. A period that names a key, as in `press primary+.`, stays part of the shortcut. In Chinese, “往上滑” and “往下滑” scroll up and down locally. Spanish “Desplázate hacia abajo” and “Desplázate hacia arriba” stay local when Whisper writes the verb as “desplazate” or “desplásate”. Only complete commands match. |
 
@@ -504,7 +506,7 @@ Opensky understands many short requests by itself. They run at once, don’t nee
 
 ## Separate browser window
 
-Type `open browser https://example.org/` to open a site in its own window. Type `close browser` or close the window to clear its session. The shorter `open browser` still launches your usual browser. A site can act on what you enter immediately. Keep private links, passwords and payment information out of these commands. [Examples and limitations](docs/browser.md)
+Type `open browser https://example.org/` to open a site in its own window. Type `close browser` or close the window to clear its session. The shorter `open browser` still launches your usual browser. Complete launch phrases such as “Browser öffnen” also work in the bar and with local transcription. Incomplete browser commands stay local. A site can act on what you enter immediately. Keep private links, passwords and payment information out of these commands. [Examples and limitations](docs/browser.md)
 
 | Rule | What must stay true |
 | --- | --- |
@@ -665,7 +667,7 @@ This is how Opensky earns trust. It doesn’t ask about every click, because peo
 
 | Rule | What must stay true |
 | --- | --- |
-| **ASK-1** | Only a person can approve. Time running out, an AI’s answer or something on a page never can. |
+| **ASK-1** | Only a person can approve. Time running out, an AI’s answer or something on a page never can. In this personal Windows fork, a direct WhatsApp send request with an exact recipient and message can count once under **Only when it matters**. See [the verification limits](docs/commands.md#sending-a-whatsapp-message-on-windows). |
 | **ASK-2** | No answer within 24 seconds means no. |
 | **ASK-3** | “Allow” covers one action. The next one asks again. |
 | **ASK-4** | The question names the button or key and the app, and shows the exact words with hidden characters made visible. Key names such as “Page Up” and “Page Down” keep both words, including after a modifier. The question never shows the AI’s own description of its plan. |

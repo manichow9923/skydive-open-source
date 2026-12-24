@@ -93,7 +93,7 @@ The action binding stays in memory. A new observation, a cancelled request or a 
 
 Workflows with explicit control states use versioned templates. Existing lists keep their literal labels. A missing or ambiguous state stops a required check. A failed check cannot undo steps already completed.
 
-Opensky can read names, roles, locations and local identifiers for supported controls in the foreground window. On Mac and Windows it can also check visible controls in a background window on the shared display during a request. These checks use macOS Accessibility, Windows UI Automation or Linux AT-SPI on X11. They exclude editable values and password fields. They run during requests, never as a continuous background scan. Opensky drops the map when you stop or finish a task.
+Opensky can read names, roles, locations and local identifiers for supported controls in the foreground window. On Mac and Windows it can also check visible controls in a background window on the shared display during a request. These checks use macOS Accessibility, Windows UI Automation or Linux AT-SPI on X11. The ordinary control map excludes editable values and password fields. See the narrow WhatsApp draft check below. They run during requests, never as a continuous background scan. Opensky drops the map when you stop or finish a task.
 
 On a Mac, the local Accessibility worker gets the bounds of Opensky’s visible windows before each point check so it can skip its own windows. On Windows, the local helper can compare the outside and visible edges of a maximized window. These measurements stay on the computer and aren’t saved.
 
@@ -102,6 +102,8 @@ Pointing and workflow steps that name a control can search beyond the usual list
 For a checkbox, switch, radio button, tab or expandable menu item, Opensky can keep one additional yes or no answer in memory. On Mac it accepts only a boolean or a numeric zero or one from these controls. The answer stays local, including when **Share button names** is on. It isn’t logged or saved. A screenshot can still show the control’s state.
 
 With each picture for a request, and again before it types, Opensky also asks the system which control has the keyboard. It keeps only a random or hashed identifier and a position, for any kind of control including a password field. This check never asks for the control’s name or text. The answer stays in memory on your computer and isn’t logged or sent.
+
+In this Windows fork a complete app launch request from the bar or a final local voice transcript can also match a Start Menu shortcut. The lookup reads directory entries locally, up to 4,096, and resolves only the matching shortcut. The directory listing stays on the computer. A single regular executable under Program Files or the user's local Programs folder can launch without arguments. The shortcut itself never runs. Use only trusted installed apps and shortcuts. Model requests and saved workflows still use the fixed list.
 
 On Windows, Opensky reads and presses controls through a small program that comes with it, `opensky-controls.exe`. It’s built from [this source file](app/controls/windows-helper.cs) before each release and signed like the rest of the app. It starts without arguments, gets no settings or keys, and exchanges only short messages with Opensky. It opens no network connection and writes no files.
 
@@ -134,6 +136,10 @@ Each list gets a new random prefix. The system’s window and control identifier
 ### When Opensky asks first
 
 **Only when it matters** is the default for new setups. Opensky asks before a step that could pay, order, send, post, share, delete, move, record, run a command, install something or accept terms. It doesn’t ask for other clicks, typing or shortcuts. An earlier version also had a level called “Clicks and typing”. That level is gone, and anyone who had it now has this one. Version 0.8.0 saved **Every click and keystroke** for everyone, so 0.9.1 moves it to this level once, and a message in the bar says so. If you choose it again, it stays. **Never** isn’t changed.
+
+**Personal Windows fork.** In **Only when it matters**, an explicit, complete direct WhatsApp send instruction can cover a single Enter within two minutes. The bar or on-device transcription supplies the exact text and contact. Model text alone cannot authorize a send. Stop, a new request and a changed draft invalidate that permission. Workflows and **Every click and keystroke** keep their reviews.
+
+Only for this check, the local Windows helper verifies the foreground WhatsApp package, focused field, accessible chat label and draft. It compares the label and editable text with local digests. No field values are returned to Opensky, logged or added to a model request by this check. Normal screen sharing still applies. Matching display names are not verified phone numbers. Unsupported or localized layouts may still require review. See [examples and limits](docs/commands.md#sending-a-whatsapp-message-on-windows).
 
 Opensky decides on this computer, using:
 

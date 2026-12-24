@@ -435,6 +435,43 @@ test("a question to the private model is answered and can never click", async ()
   assert(requests.every((r) => r.url.startsWith("http://127.0.0.1:1/secret/")));
 });
 
+test("the private model sorts a reply with the pending message and no old screenshots", async () => {
+  const { client, errors, actions, requests } = onDevice([
+    { kind: "task" },
+    { answer: "Kise aur kya bhejna hai?" },
+    { kind: "task" },
+    { answer: "Message kya hai?" },
+    { kind: "task" },
+    { answer: "Two contacts match. Which Ravi?" },
+    { kind: "question" },
+    "A list of contacts.",
+  ]);
+  await client.ask("WhatsApp par message bhejo");
+  await client.ask("Ravi ko");
+  await client.ask("Kal milte hain");
+  await client.ask("What is on my screen?");
+  assert.deepEqual(errors, []);
+  const context = [
+    { role: "user", content: "WhatsApp par message bhejo" },
+    { role: "assistant", content: "Kise aur kya bhejna hai?" },
+    { role: "user", content: "Ravi ko" },
+    { role: "assistant", content: "Message kya hai?" },
+  ];
+  assert.deepEqual(requests[4].messages.slice(1), [
+    ...context,
+    { role: "user", content: "Kal milte hain" },
+  ]);
+  assert.deepEqual(requests[5].messages.slice(1, -1), context);
+  assert.equal(
+    requests[5].messages.at(-1).content.at(-1).text,
+    "Kal milte hain",
+  );
+  assert.equal(requests[7].response_format, undefined);
+  assert.deepEqual(actions, []);
+  client.close();
+  assert.deepEqual(client.history, []);
+});
+
 test("the private model never repeats a click, or claims that it worked", async () => {
   const step = {
     steps: [{ action: "click", x: 500, y: 500, effect: "none" }],
@@ -582,4 +619,38 @@ test("the on-device schema allows references only with sharing, and compares fre
       );
     }
   }
+});
+
+test("an interrupted local request keeps context for a correction, never an action to replay", async () => {
+  const { client, actions, requests, errors } = onDevice([
+    { kind: "task" },
+    { kind: "task" },
+    { answer: "Which chat?" },
+  ]);
+  const complete = client.complete.bind(client);
+  let pause = true;
+  client.complete = async (...args) => {
+    const reply = await complete(...args);
+    if (pause) {
+      pause = false;
+      client.interrupt();
+    }
+    return reply;
+  };
+  await client.ask("Draft a message to Ravi on WhatsApp");
+  client.interrupt();
+  await client.ask("I meant Rani");
+  assert.deepEqual(errors, []);
+  assert.equal(
+    requests[1].messages[1].content,
+    "Draft a message to Ravi on WhatsApp",
+  );
+  assert.match(requests[1].messages[2].content, /interrupted/);
+  assert.equal(requests[1].messages[3].content, "I meant Rani");
+  assert.equal(requests[1].messages.length, 4);
+  assert.deepEqual(actions, []);
+  client.interrupt();
+  assert.equal(client.history.at(-1).content, "Which chat?");
+  client.close();
+  assert.deepEqual(client.history, []);
 });

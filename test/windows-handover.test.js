@@ -12,6 +12,18 @@ const visibility = require("../app/visibility");
 const { Subscription } = require("../app/codex");
 const { windowsApps, openWindowsApp } = require("../app/windows-apps");
 
+// commands.js builds its list at load time. Give it the same platform as main.js
+// so the simulated desktop can exercise Windows-only launches on every host.
+const commandsFile = require.resolve("../app/commands");
+const commands = {};
+compileFunction(
+  readFileSync(commandsFile, "utf8"),
+  ["require", "module", "process"],
+  {
+    filename: commandsFile,
+  },
+)(createRequire(commandsFile), commands, { platform: "win32" });
+
 // Run the real request, review and input code on a simulated Windows desktop.
 // Time only passes while Opensky waits, so every race here happens every time.
 const [ENTER, SHIFT, CTRL, A, N] = [13, 16, 17, 65, 78];
@@ -191,15 +203,22 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
       },
     },
     "./native": driver,
+    "./commands": commands.exports,
     "./setup-window": {},
     "./presence": {},
+    "./windows-shortcuts": {
+      findShortcut: (text) => state.shortcut?.(text),
+    },
     "./windows-apps": {
       windowsApps,
       // Exercise the installed-app launcher without touching the real disk.
       openWindowsApp: (name) =>
         openWindowsApp(name, {
-          env: { LOCALAPPDATA: "D:\\Profile" },
+          env: { LOCALAPPDATA: "D:\\Profile", SystemRoot: "C:\\Windows" },
           exists: (file) =>
+            file === "C:\\Windows\\explorer.exe" ||
+            file ===
+              "D:\\Profile\\BraveSoftware\\Brave-Browser\\Application\\brave.exe" ||
             file === "D:\\Profile\\Google\\Chrome\\Application\\chrome.exe",
           installed: () => false,
           run: mocks["node:child_process"].spawn,
@@ -269,6 +288,7 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
         async ask(text) { state.question = text; arm(); } };
       return {
         run, act, stop, arm, finish, rested, choose,
+        matters() { config.reviewMode = "matters"; },
         selectScreen(id) {
           settings = () => ({ screens: workScreen.options() });
           return change("workScreen", id);
@@ -1656,6 +1676,10 @@ test("opening the bar during a wait prevents the next app launch", async (t) => 
 
 test("accepting a local launch does not confirm that the app opened", async (t) => {
   for (const [text, target] of [
+    [
+      "Open Brave Browser",
+      "D:\\Profile\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+    ],
     ["open browser", "https://www.google.com"],
     ["open Chrome", "D:\\Profile\\Google\\Chrome\\Application\\chrome.exe"],
     ["open Notepad", "notepad.exe"],
@@ -1675,6 +1699,53 @@ test("accepting a local launch does not confirm that the app opened", async (t) 
     await desk.api.run("label Hello");
     assert.deepEqual(ends(desk), ["note", "done"]);
   }
+});
+
+test("the bar and local speech keep complete browser launches out of the separate browser", async (t) => {
+  for (const text of [
+    "Browser öffnen",
+    "browser kholo",
+    "open browser！",
+    "Open browser .",
+  ]) {
+    const desk = desktop(t);
+    await desk.api.command(text);
+    assert.deepEqual(desk.opened, ["https://www.google.com"], text);
+    assert.equal(desk.question, undefined);
+    assert.deepEqual(desk.sent, []);
+    const client = desk.api.localVoice();
+    assert.equal(client.workflow(text), undefined);
+  }
+});
+
+test("incomplete browser commands stay private even after a launch phrase", async (t) => {
+  for (const text of [
+    "browser kholo private sample",
+    "browser type",
+    "open browser http://example.org/private",
+  ]) {
+    const desk = desktop(t);
+    await desk.api.command(text);
+    assert.deepEqual(desk.opened, []);
+    assert.deepEqual(ends(desk), ["reply"]);
+    assert.equal(desk.question, undefined);
+    assert.doesNotMatch(JSON.stringify(desk.ended), /private/);
+    const client = desk.api.localVoice();
+    assert.equal(client.workflow(text), "Type browser commands in the bar.");
+  }
+});
+
+test("opening Brave needs neither a taskbar icon nor a model", async (t) => {
+  const desk = desktop(t);
+  desk.later(100, () => {
+    desk.switchTo("browser");
+    desk.app = "BRAVE.EXE";
+  });
+  await desk.api.run("Open Brave");
+  assert.deepEqual(ends(desk), ["done"]);
+  assert.equal(desk.opened.length, 1);
+  assert.equal(desk.question, undefined);
+  assert.deepEqual(desk.sent, []);
 });
 
 test("a known app coming forward can confirm a local launch, Stop cannot", async (t) => {
@@ -1806,6 +1877,8 @@ test("text for an app waits for its new window, not the one that's open", async 
 for (const [name, exe] of [
   ["notes", "Notepad.exe"],
   ["chrome", "Chrome.exe"],
+  ["brave", "Brave.exe"],
+  ["color settings", "SystemSettings.exe"],
 ]) {
   test(
     "opening " +
@@ -2482,5 +2555,77 @@ test("a pause reads the same in every language", async (t) => {
     assert.equal(notice.title, translate(locale, "Paused"));
     assert.equal(notice.right.act, "carry");
     assert.doesNotMatch(notice.text, /target|Ask again/);
+  }
+});
+
+test("only direct bar input and final local voice can launch a Start Menu match", async (t) => {
+  const desk = desktop(t);
+  desk.shortcut = (text) => {
+    assert.equal(text, "Open Firefox");
+    return {
+      name: "firefox",
+      launch: async () => {
+        desk.opened.push("firefox.exe");
+        desk.later(100, () => {
+          desk.switchTo("browser");
+          desk.app = "firefox.exe";
+        });
+        return "firefox.exe";
+      },
+    };
+  };
+  await desk.api.command("Open Firefox");
+  assert.deepEqual(ends(desk), ["done"]);
+  assert.equal(desk.question, undefined);
+  assert.deepEqual(desk.opened, ["firefox.exe"]);
+  await desk.api.run("Open Firefox");
+  assert.equal(desk.question, "Open Firefox");
+  const client = desk.api.localVoice();
+  assert.equal(await client.workflow("Open Firefox"), "Done");
+  assert.deepEqual(desk.opened, ["firefox.exe", "firefox.exe"]);
+  assert.deepEqual(desk.sent, []);
+});
+
+test("the WhatsApp draft is checked again after screen verification before Enter", async (t) => {
+  for (const path of ["bar", "voice", "late change", "unknown", "retry"]) {
+    const desk = desktop(t);
+    desk.api.matters();
+    desk.app = "WhatsApp.exe";
+    desk.api.reads();
+    desk.focused = () => ({
+      window: "a".repeat(64),
+      frame: { x: 0, y: 0, width: 1000, height: 1000 },
+      field: { id: "b".repeat(64), x: 200, y: 800, width: 620, height: 50 },
+    });
+    let reads = 0;
+    desk.whatsapp = () => {
+      reads++;
+      return path !== "unknown" && (path !== "late change" || reads === 1);
+    };
+    desk.onType = () => desk.frame++;
+    const input = "WhatsApp par Ravi ko hi bhejo";
+    if (path === "voice") {
+      desk.front = "editor";
+      desk.barFocused = false;
+      assert.equal(desk.api.localVoice().workflow(input), undefined);
+    } else if (path === "retry") await desk.api.run(input);
+    else await desk.api.command(input);
+    await desk.api.look();
+    await desk.api.act([{ ...type, effect: "none" }]);
+    await desk.api.look();
+    const sending = desk.api.act([{ ...press, effect: "send" }]);
+    if (path === "late change") await assert.rejects(sending, /target changed/);
+    else await sending;
+    assert.equal(!!desk.asked, ["retry", "unknown"].includes(path), path);
+    assert.equal(
+      reads,
+      path === "retry" ? 0 : path === "unknown" ? 1 : 2,
+      path,
+    );
+    assert.equal(
+      desk.sent.filter(([, key]) => key === "enter").length,
+      path === "late change" ? 0 : 1,
+      path,
+    );
   }
 });
