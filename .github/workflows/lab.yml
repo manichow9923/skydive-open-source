@@ -1,0 +1,28 @@
+name: Spoken lab (temporary)
+on: { push: { branches: [test/helper-lab] } }
+permissions: { contents: read }
+jobs:
+  lab:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env: { SPOKEN_ONLY: "a button that changes once" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - shell: bash
+        run: npm ci --ignore-scripts >/dev/null && node node_modules/electron/install.js
+      - shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo -n apt-get update >/dev/null; sudo -n apt-get install -y --no-install-recommends openbox dbus-x11 at-spi2-core python3-dbus python3-xlib >/dev/null; fi
+          bad=0
+          for i in $(seq 6); do
+            mkdir -p "$RUNNER_TEMP/spoken$i"
+            run=(node scripts/start.js scripts/spoken-window.js "$RUNNER_TEMP/spoken$i")
+            if [ "$RUNNER_OS" = Linux ]; then
+              xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" dbus-run-session -- bash -c 'openbox & sleep 1; "$@"' bash "${run[@]}" || bad=1
+            else "${run[@]}" || bad=1; fi
+          done
+          exit $bad
