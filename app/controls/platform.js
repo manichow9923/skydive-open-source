@@ -139,6 +139,7 @@ class Access {
     this.pending?.abort();
     const controller = (this.pending = new AbortController());
     const { signal } = controller;
+    const t0 = performance.now();
     const walk = method === "snapshot" && target.named === true && !target.at;
     const timer = setTimeout(
       () => controller.abort(),
@@ -148,6 +149,7 @@ class Access {
     );
     try {
       const result = await this.adapter[method]({ ...target, signal });
+      console.log("LAB ax", method, signal.aborted ? "ABORTED" : result === null ? "null" : typeof result === "object" ? "ok field=" + !!result.field : String(result), Math.round(performance.now() - t0), "ms");
       return signal.aborted ? null : result;
     } catch {
       return null;
