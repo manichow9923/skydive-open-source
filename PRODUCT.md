@@ -760,6 +760,8 @@ You never have to fight Opensky for your computer.
 
 On Linux, people can choose how much mouse movement counts, under **Settings → More**. Opensky can’t always tell there that you’ve started typing, so use Stop or click the bar. Where the system keeps <kbd>Esc</kbd> for itself, such as Hyprland, people use [their own stop shortcut](docs/linux.md).
 
+On Windows, a remote desktop that fills the screen sends every key to the other computer, also <kbd>Esc</kbd> and Opensky’s shortcut. Windows tells Opensky nothing about those keys. The bar stays on top, and a click on it pauses. [The guide](docs/commands.md#your-mouse-and-opensky) names the setting that keeps the keys on this computer.
+
 **Code and tests.** `stop`, `cancel` and `finish` in [main.js](app/main.js), and [input-guard.js](app/input-guard.js) to notice that you’ve taken over. Tests: [input guard](test/input-guard.test.js), [Windows handover](test/windows-handover.test.js), [window lifecycle](test/window-lifecycle.test.js), and the [smoke test](scripts/smoke.js) in a real window.
 
 ## Pointing things out
