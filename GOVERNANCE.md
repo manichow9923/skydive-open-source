@@ -1,3 +1,11 @@
+# Governance for skydive-open-source
+
+[Manikanta Ganipineni (@websitedesignerMani)](https://github.com/websitedesignerMani) owns this repository, manages access and reviews changes across all paths. The [CODEOWNERS file](.github/CODEOWNERS) defines review assignments for this copy.
+
+The following guidance from [Opensky](https://github.com/saadkamal/opensky) describes how Saad Kamal manages the upstream project. Its release process and maintainer invitations apply to that project.
+
+---
+
 # Maintaining Opensky together
 
 Hi, I’m [Saad Kamal](https://github.com/saadkamal). Thank you to everyone who’s helped build Opensky so far. When you narrow down a bug to a single keypress, translate a setup guide or come back after a release to confirm a fix, you make Opensky better for the next person who tries it.
